@@ -50,7 +50,7 @@ ninfer_cuda_library(ninfer_core)
 target_link_libraries(ninfer_core PUBLIC ninfer_cpu CUDA::cudart CUDA::nvtx3 Threads::Threads)
 if(WIN32)
   # The io_uring DirectReadQueue has no Windows implementation; its only model consumer
-  # (Qwen4Exp PLE disk rows) is not built on Windows.
+  # (Qwen4 PLE disk rows) is not built on Windows.
   target_sources(ninfer_core PRIVATE io/file_win32.cpp)
 else()
   target_sources(ninfer_core PRIVATE io/file_posix.cpp io/read_queue.cpp)

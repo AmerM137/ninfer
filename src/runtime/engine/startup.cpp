@@ -2,8 +2,8 @@
 #include "runtime/engine/startup.inl"
 #include "models/qwen3_5/startup.h"
 #include "models/qwen3_5/measurement.h"
-#if NINFER_MODEL_QWEN4_EXP
-#    include "models/qwen4_exp/startup.h"
+#if NINFER_MODEL_QWEN4
+#    include "models/qwen4/startup.h"
 #endif
 #if NINFER_MODEL_GLM5NEXT
 #    include "models/glm5next/startup.h"
@@ -14,7 +14,7 @@
 #include "runtime/engine/prepared_startup.inl"
 #if NINFER_ENABLE_DISTRIBUTED
 #    include "runtime/engine/distributed_startup.inl"
-#    include "models/qwen4_exp/parallel/startup.h"
+#    include "models/qwen4/parallel/startup.h"
 #    include "models/glm5next/parallel/startup.h"
 #endif
 
@@ -120,17 +120,19 @@ ConstructedModel construct_model(EngineOptions& options) {
         return {std::move(built.instance), std::move(built.load), std::move(built.context_cost)};
     }
 #endif
-#if NINFER_MODEL_QWEN4_EXP
-    case models::Architecture::Qwen4Exp: {
+#if NINFER_MODEL_QWEN4
+    case models::Architecture::Qwen4: {
 #if NINFER_ENABLE_DISTRIBUTED
         if (options.deployment && options.deployment->ranks.size() > 1) {
-            auto built = detail::build_distributed_model<models::qwen4_exp::ParallelStartup>(
+            if (options.ple_placement != PlePlacement::Auto)
+                throw std::invalid_argument("distributed Qwen4 requires Auto PLE placement");
+            auto built = detail::build_distributed_model<models::qwen4::ParallelStartup>(
                 reader, options, start);
             return {std::move(built.instance), std::move(built.load),
                     std::move(built.context_cost)};
         }
 #endif
-        auto built = detail::build_local_model<models::qwen4_exp::Startup>(reader, options, start);
+        auto built = detail::build_local_model<models::qwen4::Startup>(reader, options, start);
         return {std::move(built.instance), std::move(built.load), std::move(built.context_cost)};
     }
 #endif

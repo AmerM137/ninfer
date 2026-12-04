@@ -89,20 +89,23 @@ include(qwen3_5/execution_sources.cmake)
 include(qwen3_5/program_sources.cmake)
 include(qwen3_5/session_sources.cmake)
 
-if(NINFER_MODEL_QWEN4_EXP)
+if(NINFER_MODEL_QWEN4)
   target_sources(ninfer_model_loading PRIVATE
-    qwen4_exp/ple/parameters.cpp
-    qwen4_exp/ple/disk/table.cpp
+    qwen4/ple/parameters.cpp
+    qwen4/ple/placement.cpp
+    qwen4/ple/disk/table.cpp
+    qwen4/ple/host/table.cpp
   )
   target_sources(ninfer_model_execution PRIVATE
-    qwen4_exp/ple/hash.cpp
-    qwen4_exp/ple/upload.cpp
-    qwen4_exp/ple/disk/row_reader.cpp
-    qwen4_exp/ple/disk/prepare.cpp
+    qwen4/ple/hash.cpp
+    qwen4/ple/upload.cpp
+    qwen4/ple/disk/row_reader.cpp
+    qwen4/ple/host/row_decoder.cpp
+    qwen4/ple/prepare.cpp
   )
-  include(qwen4_exp/loading_sources.cmake)
-  include(qwen4_exp/execution_sources.cmake)
-  include(qwen4_exp/session_sources.cmake)
+  include(qwen4/loading_sources.cmake)
+  include(qwen4/execution_sources.cmake)
+  include(qwen4/session_sources.cmake)
 endif()
 
 if(NINFER_MODEL_GLM5NEXT)

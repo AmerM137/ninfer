@@ -2,6 +2,6 @@
 
 // Build composition selected by CMake (NINFER_ENABLE_MEDIA, NINFER_MODELS).
 #cmakedefine01 NINFER_ENABLE_MEDIA
-#cmakedefine01 NINFER_MODEL_QWEN4_EXP
+#cmakedefine01 NINFER_MODEL_QWEN4
 #cmakedefine01 NINFER_MODEL_GLM5NEXT
 #cmakedefine01 NINFER_MODEL_INKLING2

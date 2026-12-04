@@ -4,8 +4,8 @@
 #include "runtime/engine/instance.h"
 #include "runtime/engine/context_cache/context_cost.h"
 #include "models/qwen3_5/runtime_types.h"
-#if NINFER_MODEL_QWEN4_EXP
-#    include "models/qwen4_exp/runtime_types.h"
+#if NINFER_MODEL_QWEN4
+#    include "models/qwen4/runtime_types.h"
 #endif
 #if NINFER_MODEL_GLM5NEXT
 #    include "models/glm5next/runtime_types.h"
@@ -25,9 +25,9 @@ namespace ninfer::runtime {
 // Finite architecture dispatch ends at Engine startup; inner execution remains statically typed.
 // The alternatives are the architectures compiled into this build (NINFER_MODELS).
 using ActiveModel = std::variant<std::unique_ptr<InferenceInstance<models::qwen3_5::RuntimeTypes>>
-#if NINFER_MODEL_QWEN4_EXP
+#if NINFER_MODEL_QWEN4
                                  ,
-                                 std::unique_ptr<InferenceInstance<models::qwen4_exp::RuntimeTypes>>
+                                 std::unique_ptr<InferenceInstance<models::qwen4::RuntimeTypes>>
 #endif
 #if NINFER_MODEL_GLM5NEXT
                                  ,
