@@ -124,7 +124,7 @@ __device__ __forceinline__ void cta_mbarrier_fence_init() {
 }
 
 // The caller owns tensor-map geometry, shared layout, and mbarrier transaction accounting.
-__device__ __forceinline__ void tma_load_2d(void* destination, const CUtensorMap* map, int c0,
+__device__ __forceinline__ void tma_load_2d(void* destination, const void* map, int c0,
                                             int c1, std::uint64_t* barrier) {
     asm volatile("cp.async.bulk.tensor.2d.shared::cta.global.tile.mbarrier::complete_tx::bytes "
                  "[%0], [%1, {%2, %3}], [%4];"
@@ -133,7 +133,7 @@ __device__ __forceinline__ void tma_load_2d(void* destination, const CUtensorMap
                  : "memory");
 }
 
-__device__ __forceinline__ void tma_load_3d(void* destination, const CUtensorMap* map, int c0,
+__device__ __forceinline__ void tma_load_3d(void* destination, const void* map, int c0,
                                             int c1, int c2, std::uint64_t* barrier) {
     asm volatile("cp.async.bulk.tensor.3d.shared::cta.global.tile.mbarrier::complete_tx::bytes "
                  "[%0], [%1, {%2, %3, %4}], [%5];"
@@ -143,7 +143,7 @@ __device__ __forceinline__ void tma_load_3d(void* destination, const CUtensorMap
                  : "memory");
 }
 
-__device__ __forceinline__ void tma_load_4d(void* destination, const CUtensorMap* map, int c0,
+__device__ __forceinline__ void tma_load_4d(void* destination, const void* map, int c0,
                                             int c1, int c2, int c3, std::uint64_t* barrier) {
     asm volatile("cp.async.bulk.tensor.4d.shared::cta.global.tile.mbarrier::complete_tx::bytes "
                  "[%0], [%1, {%2, %3, %4, %5}], [%6];"

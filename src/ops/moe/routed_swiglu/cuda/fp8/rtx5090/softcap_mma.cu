@@ -5,12 +5,13 @@
 #include "ops/common/host/launch.h"
 #include "ops/common/quant/fp8.cuh"
 #include "ops/linear/kernels/fp8/fp8_a8_tma_mma.cuh"
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail::moe_routed::mxfp8_softcap {
 namespace {
 
 struct Maps {
-    CUtensorMap weights, input, scales;
+    TensorMap weights, input, scales;
 };
 
 template <bool Gate, bool A8, int Columns, int Features, int RowWarps, int TokenWarps,

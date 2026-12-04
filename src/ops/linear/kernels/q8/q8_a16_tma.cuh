@@ -15,6 +15,7 @@
 #include <cuda_fp16.h>
 #include <stdexcept>
 #include <string>
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail {
 
@@ -115,9 +116,9 @@ q8_tma_decode_eight_compensated(uint2 packed, std::uint16_t scale_bits) {
     return {high.raw, low.raw};
 }
 
-struct alignas(128) Q8A16TmaDescriptors {
-    CUtensorMap x;
-    CUtensorMap codes;
+struct Q8A16TmaDescriptors {
+    TensorMap x;
+    TensorMap codes;
 };
 
 inline CUtensorMap q8_a16_tensor_map(void* address, CUtensorMapDataType type, std::uint64_t columns,

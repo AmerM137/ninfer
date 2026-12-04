@@ -3,11 +3,12 @@
 #include "ops/moe/kernels/cuda/block_scaled/clamped/nvfp4/compute.cuh"
 #include "ops/common/host/launch.h"
 #include <cuda.h>
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail::moe_cuda::block_scaled::clamped::nvfp4::grouped_tma {
 
-struct alignas(128) Maps {
-    CUtensorMap weights, inputs, scales;
+struct Maps {
+    TensorMap weights, inputs, scales;
 };
 
 template <int I, bool Gate, int Columns, bool Csf>

@@ -5,6 +5,7 @@
 #include "ops/common/cuda/mma.cuh"
 #include "ops/common/cuda/pipeline.cuh"
 #include "ops/common/numeric/convert.cuh"
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail::kpool {
 
@@ -53,7 +54,7 @@ struct MlaAttentionStorage {
 template <int Tokens, int HeadGroups, bool IndependentHeads>
 __global__ __launch_bounds__(64 * HeadGroups, HeadGroups == 2 ? 2 : 1) void NINFER_MLA_KERNEL(
     mla_attention_kernel)(const __grid_constant__ NINFER_MLA_ARGUMENTS a,
-                          const __grid_constant__ CUtensorMap map) {
+                          const __grid_constant__ TensorMap map) {
     constexpr int Parts = 2, Stages = 2;
     constexpr int Threads = 32 * Parts * HeadGroups;
     const int local = blockIdx.x / (4 / HeadGroups), split = blockIdx.y;

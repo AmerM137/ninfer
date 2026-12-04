@@ -10,12 +10,13 @@
 #include <cuda.h>
 #include <stdexcept>
 #include <string>
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail {
 
-struct alignas(128) Bf16TmaDescriptors {
-    CUtensorMap weight;
-    CUtensorMap activation;
+struct Bf16TmaDescriptors {
+    TensorMap weight;
+    TensorMap activation;
 };
 
 template <class Schedule>
@@ -65,7 +66,7 @@ Bf16TmaDescriptors make_bf16_tma_descriptors(const Bf16A16Operands& p) {
 }
 
 template <class Schedule>
-__device__ __forceinline__ void bf16_tma_load(void* destination, const CUtensorMap* map,
+__device__ __forceinline__ void bf16_tma_load(void* destination, const void* map,
                                               int k_sector, int row, std::uint64_t* barrier) {
     if constexpr (bf16_predicated_k<Schedule>) {
         common::tma_load_2d(destination, map, k_sector * 64, row, barrier);
@@ -82,7 +83,7 @@ struct Bf16ContiguousTmaWeightAccess {
     }
 
     template <class Schedule>
-    __device__ __forceinline__ static void load(void* destination, const CUtensorMap* map,
+    __device__ __forceinline__ static void load(void* destination, const void* map,
                                                 int k_sector, int row, std::uint64_t* barrier) {
         bf16_tma_load<Schedule>(destination, map, k_sector, row, barrier);
     }

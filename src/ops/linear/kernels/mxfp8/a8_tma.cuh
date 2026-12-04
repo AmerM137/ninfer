@@ -5,6 +5,7 @@
 #include "ops/linear/kernels/mxfp8/operands.h"
 #include "ops/linear/kernels/mxfp8/a8_plan.h"
 #include "ops/linear/kernels/fp8/native_schedule.cuh"
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail {
 
@@ -39,7 +40,7 @@ struct Mxfp8A8TmaSchedule
 };
 
 struct Mxfp8ScaledTmaDescriptors {
-    CUtensorMap activation, weight, activation_scales, weight_scales;
+    TensorMap activation, weight, activation_scales, weight_scales;
 };
 
 template <bool TmaScales>

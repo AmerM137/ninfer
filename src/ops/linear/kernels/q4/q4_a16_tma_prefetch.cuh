@@ -13,6 +13,7 @@
 #include <cuda.h>
 #include <cuda_fp16.h>
 #include <string>
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail {
 template <int Rows, int Tokens, int WarpRows, int WarpTokens, int MinBlocks = 1, int StaticK = 4096,
@@ -85,8 +86,8 @@ __device__ __forceinline__ uint4 q4_tma_decode_eight(unsigned packed, std::uint1
     return decoded.raw;
 }
 
-struct alignas(128) Q4A16TmaDescriptors {
-    CUtensorMap x, codes;
+struct Q4A16TmaDescriptors {
+    TensorMap x, codes;
 };
 
 inline CUtensorMap q4_a16_tensor_map(void* address, CUtensorMapDataType type, std::uint64_t columns,

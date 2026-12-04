@@ -18,18 +18,19 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail {
 
-struct alignas(128) Nvfp4A4TmaDescriptors {
-    CUtensorMap a_codes;
-    CUtensorMap b_codes;
-    CUtensorMap a_scales;
-    CUtensorMap b_scales;
+struct Nvfp4A4TmaDescriptors {
+    TensorMap a_codes;
+    TensorMap b_codes;
+    TensorMap a_scales;
+    TensorMap b_scales;
 };
 
 template <int Partitions>
-struct alignas(128) Nvfp4A4TmaDescriptorSet {
+struct Nvfp4A4TmaDescriptorSet {
     Nvfp4A4TmaDescriptors partitions[Partitions];
 };
 

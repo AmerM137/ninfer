@@ -28,7 +28,7 @@ struct StripedTmaWeightAccess {
     }
 
     template <class Schedule>
-    __device__ __forceinline__ static void load(void* destination, const CUtensorMap* map,
+    __device__ __forceinline__ static void load(void* destination, const void* map,
                                                 int k_sector, int row, std::uint64_t* barrier) {
         asm volatile("cp.async.bulk.tensor.4d.shared::cta.global.tile.mbarrier::complete_tx::bytes "
                      "[%0], [%1, {%2, %3, %4, %5}], [%6];"

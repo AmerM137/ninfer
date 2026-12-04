@@ -193,7 +193,7 @@ __global__ __launch_bounds__(S::kThreads, S::kMinBlocksPerSm) void projection_ke
                                    threadIdx.x % 32);
 }
 
-struct alignas(128) Descriptors {
+struct Descriptors {
     Bf16TmaDescriptors layer[kLayers];
 };
 

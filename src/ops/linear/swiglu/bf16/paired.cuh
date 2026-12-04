@@ -39,7 +39,7 @@ struct SwiGluBf16TmaWeights {
     }
 
     template <class Schedule>
-    __device__ static void load(void* dst, const CUtensorMap* map, int sector, int row,
+    __device__ static void load(void* dst, const void* map, int sector, int row,
                                 std::uint64_t* barrier) {
         bf16_tma_load<Schedule>(dst, map, sector, row / 2, barrier);
         bf16_tma_load<Schedule>(static_cast<__nv_bfloat16*>(dst) +

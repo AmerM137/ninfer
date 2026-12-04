@@ -2,6 +2,7 @@
 
 #include "ops/softmax_attention/kpool_mla/sparse_mla/attention.cuh"
 #include "ops/common/quant/fp8.cuh"
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail::kpool {
 
@@ -37,7 +38,7 @@ struct MlaFp8Storage {
 template <int Tokens, int HeadGroups>
 __global__ __launch_bounds__(64 * HeadGroups, HeadGroups == 2 ? 2 : 1) void NINFER_MLA_KERNEL(
     mla_attention_fp8_kernel)(const __grid_constant__ NINFER_MLA_ARGUMENTS a,
-                              const __grid_constant__ CUtensorMap map) {
+                              const __grid_constant__ TensorMap map) {
     constexpr int Parts = 2, Threads = 64 * HeadGroups;
     constexpr int Chunk = Tokens == 64 ? 32 : Tokens;
     const int local = blockIdx.x / (4 / HeadGroups), split = blockIdx.y;

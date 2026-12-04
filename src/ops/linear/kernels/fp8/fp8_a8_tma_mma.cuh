@@ -13,12 +13,13 @@
 #include <stdexcept>
 #include <string>
 #include <type_traits>
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail {
 
-struct alignas(128) Fp8TmaDescriptors {
-    CUtensorMap activation;
-    CUtensorMap weight;
+struct Fp8TmaDescriptors {
+    TensorMap activation;
+    TensorMap weight;
 };
 
 struct Fp8TmaSplitKPlan {

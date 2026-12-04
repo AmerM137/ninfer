@@ -6,6 +6,7 @@
 #include "ops/moe/kernels/cuda/block_scaled/clamped/nvfp4/activation_quant.cuh"
 
 #include <numeric>
+#include "ops/common/cuda/tensor_map.cuh"
 
 namespace ninfer::ops::detail::moe_routed::softcap::tma {
 namespace {
@@ -17,8 +18,8 @@ using moe_cuda::block_scaled::scale_accumulator_wide;
 constexpr int kStep = 128, code_bytes = kStep / 2;
 constexpr int scale_box_rows = 64, scale_box_bytes = 16 * scale_box_rows;
 
-struct alignas(128) Maps {
-    CUtensorMap codes, weights, input_scales, weight_scales;
+struct Maps {
+    TensorMap codes, weights, input_scales, weight_scales;
 };
 
 template <bool Gate, int Columns, int Features, int Stages, int RowWarps, int TokenWarps,

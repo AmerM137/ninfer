@@ -31,7 +31,7 @@ struct NativeCoefficientAccess {
     }
 
     template <class S>
-    __device__ static void load(void* destination, const CUtensorMap* map, int k_sector, int row,
+    __device__ static void load(void* destination, const void* map, int k_sector, int row,
                                 std::uint64_t* barrier) {
         common::tma_load_4d(destination, map, 0, k_sector, row / 4, 0, barrier);
     }
