@@ -58,7 +58,7 @@
         "CMAKE_C_COMPILER": "clang-cl",
         "CMAKE_CXX_COMPILER": "clang-cl",
         "CMAKE_CUDA_HOST_COMPILER": "cl",
-        "NINFER_MODELS": "qwen3_5;inkling2",
+        "NINFER_MODELS": "qwen3_5;qwen4;inkling2",
         "NINFER_ENABLE_MEDIA": "OFF"
       }
     },

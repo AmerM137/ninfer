@@ -295,6 +295,47 @@ void launch_decode_down(const ExpertMatrixDeviceView& bank, const ExpertRoutes& 
     CUDA_CHECK(cudaGetLastError());
 }
 
+template <bool Packed>
+void launch_small_packed(const Tensor& x, const CudaSwiGLUExperts& experts,
+                         const ExpertRoutes& routes, ExpertSubset subset,
+                         const ScaledSwiGLUTerm* shared, MoeEpilogue mode, Tensor& dst,
+                         const Storage& s, TokenValidity validity, CudaExecutionView execution) {
+    const int tokens        = x.ne[1];
+    const auto stream       = execution.stream();
+    const auto* alpha       = static_cast<const float*>(routes.coefficients.data);
+    const auto* mask        = static_cast<const int*>(subset.mask.data);
+    constexpr int Stripes   = Packed ? 2 : 1;
+    constexpr int gate_rows = Packed ? 16 : 8, down_rows = (Packed ? 8 : 4) * Stripes;
+    const float gu   = Packed ? experts.activation_calibration.gate_up.scalar_divisor() : 0;
+    const float dn   = Packed ? experts.activation_calibration.down.scalar_divisor() : 0;
+    const int blocks = std::min(tokens * K * (I / gate_rows), execution.multiprocessor_count() * 6);
+    CUDA_CHECK(pdl::launch_dependent({unsigned(blocks), 256, 0, stream}, small::vector_gate<Packed>,
+                                     static_cast<const __nv_bfloat16*>(x.data),
+                                     experts.bank.gate_up, s.small, subset.kind, mask,
+                                     s.decode_product, s.small_input, s.small_product, gu, dn));
+    with_output(
+        dst, mode,
+        [&](auto out) {
+            const auto down = [&](auto dense) {
+                using Shared = decltype(dense);
+                constexpr int threads =
+                    (8 + 2 * !std::is_same_v<Shared, decode::NoShared>)*32 * Stripes;
+                CUDA_CHECK(pdl::launch_dependent(
+                    {H / down_rows, threads, 0, stream},
+                    small::vector_down<Packed, down_rows, Stripes, decltype(out), Shared>,
+                    s.decode_product, s.small_product, experts.bank.down, s.small, alpha,
+                    subset.kind, mask, tokens, dn, out, dense));
+            };
+            if (shared)
+                down(DecodeSharedDown{
+                    fp8_a16_operands(s.shared_product, shared->weights.down.weight),
+                    static_cast<const float*>(shared->coefficients.data), validity});
+            else
+                down(decode::NoShared{});
+        },
+        validity);
+}
+
 void launch_small(const Tensor& x, const CudaSwiGLUExperts& experts, const ExpertRoutes& routes,
                   ExpertSubset subset, const ScaledSwiGLUTerm* shared, MoeEpilogue mode,
                   Tensor& dst, const Storage& s, TokenValidity validity,
@@ -302,50 +343,17 @@ void launch_small(const Tensor& x, const CudaSwiGLUExperts& experts, const Exper
     const int tokens  = x.ne[1];
     const auto stream = execution.stream();
     const auto* ids   = static_cast<const int*>(routes.ids.data);
-    const auto* alpha = static_cast<const float*>(routes.coefficients.data);
-    const auto* mask  = static_cast<const int*>(subset.mask.data);
     if (!shared_prepared) {
         small::group_routes<<<1, E, 0, stream>>>(ids, tokens, s.small);
         CUDA_CHECK(cudaGetLastError());
         if (shared) launch_shared_gate(x, *shared, s, execution);
     }
-    const auto run = [&]<bool Packed>() {
-        constexpr int Stripes   = Packed ? 2 : 1;
-        constexpr int gate_rows = Packed ? 16 : 8, down_rows = (Packed ? 8 : 4) * Stripes;
-        const float gu = Packed ? experts.activation_calibration.gate_up.scalar_divisor() : 0;
-        const float dn = Packed ? experts.activation_calibration.down.scalar_divisor() : 0;
-        const int blocks =
-            std::min(tokens * K * (I / gate_rows), execution.multiprocessor_count() * 6);
-        CUDA_CHECK(pdl::launch_dependent({blocks, 256, 0, stream}, small::vector_gate<Packed>,
-                                         static_cast<const __nv_bfloat16*>(x.data),
-                                         experts.bank.gate_up, s.small, subset.kind, mask,
-                                         s.decode_product, s.small_input, s.small_product, gu, dn));
-        with_output(
-            dst, mode,
-            [&](auto out) {
-                const auto down = [&](auto dense) {
-                    using Shared = decltype(dense);
-                    constexpr int threads =
-                        (8 + 2 * !std::is_same_v<Shared, decode::NoShared>)*32 * Stripes;
-                    CUDA_CHECK(pdl::launch_dependent(
-                        {H / down_rows, threads, 0, stream},
-                        small::vector_down<Packed, down_rows, Stripes, decltype(out), Shared>,
-                        s.decode_product, s.small_product, experts.bank.down, s.small, alpha,
-                        subset.kind, mask, tokens, dn, out, dense));
-                };
-                if (shared)
-                    down(DecodeSharedDown{
-                        fp8_a16_operands(s.shared_product, shared->weights.down.weight),
-                        static_cast<const float*>(shared->coefficients.data), validity});
-                else
-                    down(decode::NoShared{});
-            },
-            validity);
-    };
     if (shared_prepared && s.small_input.codes)
-        run.template operator()<true>();
+        launch_small_packed<true>(x, experts, routes, subset, shared, mode, dst, s, validity,
+                                  execution);
     else
-        run.template operator()<false>();
+        launch_small_packed<false>(x, experts, routes, subset, shared, mode, dst, s, validity,
+                                   execution);
 }
 
 bool launch_decode_control_shared(const Tensor& x, const MoeWeights& weights,
@@ -370,7 +378,7 @@ bool launch_decode_control_shared(const Tensor& x, const MoeWeights& weights,
     CUDA_CHECK(cudaGetLastError());
     const auto select = tokens == kDecode ? decode_select<false> : decode_select<true>;
     CUDA_CHECK(pdl::launch_dependent(
-        {1, tokens == kDecode ? 32 : E, 0, stream}, select, router.scores,
+        {1, unsigned(tokens == kDecode ? 32 : E), 0, stream}, select, router.scores,
         static_cast<int*>(routes.ids.data), static_cast<float*>(routes.coefficients.data),
         static_cast<float*>(coefficient.data), validity, tokens, storage.small));
     return true;

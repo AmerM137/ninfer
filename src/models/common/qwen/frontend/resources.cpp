@@ -23,14 +23,14 @@ fi::ChatProtocol chat_protocol(const Json& config) {
 
     const Json::json_pointer close("/response_template/fields/reasoning_content/close");
     const auto added = config.find("added_tokens_decoder");
-    if (!config.contains(close) || config.at(close) != fi::kThinkClose || added == config.end() ||
-        !added->is_object())
+    if (!config.contains(close) || config.at(close) != Json(fi::kThinkClose) ||
+        added == config.end() || !added->is_object())
         return fi::ChatProtocol::Legacy;
 
     const bool qwen4_markers =
         std::all_of(kQwen4VisibleTokens.begin(), kQwen4VisibleTokens.end(), [&](auto marker) {
             return std::any_of(added->begin(), added->end(), [&](const Json& token) {
-                return token.contains("content") && token.at("content") == marker &&
+                return token.contains("content") && token.at("content") == Json(marker) &&
                        token.contains("special") && token.at("special") == true;
             });
         });

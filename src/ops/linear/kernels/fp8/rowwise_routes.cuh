@@ -144,8 +144,9 @@ private:
     static Fp8A8Budget interval_budget(int first, int last) {
         int begin = std::max(first, FirstA8);
         Fp8A8Budget budget;
-        for (const auto& route : Routes) {
-            const int end = std::min(last, route.last);
+        for (std::size_t i = 0; i < std::size(Routes); ++i) {
+            const auto& route = Routes[i];
+            const int end     = std::min(last, route.last);
             if (begin <= end) {
                 const auto candidate =
                     route.split_k_budget
@@ -161,8 +162,8 @@ private:
     }
 
     static const Route& select(int tokens) {
-        for (const auto& route : Routes)
-            if (tokens <= route.last) return route;
+        for (std::size_t i = 0; i < std::size(Routes); ++i)
+            if (tokens <= Routes[i].last) return Routes[i];
         throw std::logic_error("FP8 A8 routes do not cover the token extent");
     }
 

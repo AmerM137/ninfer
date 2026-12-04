@@ -44,6 +44,7 @@ void run() {
     rejects([&] { (void)map_file_range(view, 0, view.bytes, std::span(segments).first(1)); },
             "small output capacity accepted");
 
+#if !defined(_WIN32) // DirectReadQueue is io_uring-backed.
     HostBuffer slab(8192, 4096);
     const std::array buffers{slab.span().subspan(0, 4096), slab.span().subspan(4096, 4096)};
     io::DirectReadQueue queue(file_views, buffers, 2);
@@ -77,6 +78,7 @@ void run() {
     }
     require(std::equal(result.begin(), result.end(), fixture.payload.begin() + 256),
             "cross-file bytes differ after Reader destruction");
+#endif
 }
 } // namespace
 

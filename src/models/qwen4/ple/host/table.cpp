@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <cstring>
-#include <sys/mman.h>
+#if !defined(_WIN32)
+#    include <sys/mman.h>
+#endif
 
 namespace ninfer::models::qwen4::ple::host {
 namespace {
@@ -46,10 +48,17 @@ Table::Table(const artifact::Reader& reader, const LookupParameters& params)
         constexpr std::size_t alignment = 2U << 20;
         const auto size = artifact::checked_mul(rows, row_.bytes(), "PLE Host shard");
         void* address   = nullptr;
+#if defined(_WIN32)
+        address = _aligned_malloc(size, alignment);
+        if (!address) throw std::bad_alloc();
+#else
         if (posix_memalign(&address, alignment, size) != 0) throw std::bad_alloc();
+#endif
         std::unique_ptr<std::byte, Shard::Free> data(static_cast<std::byte*>(address));
         // Advisory only. The immutable backing stays pageable on kernels without THP.
+#if !defined(_WIN32)
         (void)madvise(address, size, MADV_HUGEPAGE);
+#endif
         try {
             const auto lut   = make_nf4_bf16_lut(shard.divisor);
             const auto pages = geometry.page_count;

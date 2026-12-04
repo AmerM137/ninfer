@@ -188,7 +188,7 @@ void launch_vector_gate(const Tensor& x, const ExpertMatrixDeviceView& bank, con
     constexpr int warps = 8;
     const int grid      = std::min(K * I / warps, execution.multiprocessor_count() * 3);
     if (programmatic) {
-        CUDA_CHECK(pdl::launch_dependent({grid, warps * 32, 0, stream},
+        CUDA_CHECK(pdl::launch_dependent({unsigned(grid), unsigned(warps * 32), 0, stream},
                                          decode_vector_gate<warps, true>, input, bank, ids,
                                          subset.kind, mask, s.decode_product));
     } else {

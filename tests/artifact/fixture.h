@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -40,18 +41,25 @@ inline void put_word(std::span<std::byte> bytes, std::size_t offset, std::uint64
 // Deliberately small independent byte fixture, including non-aligned file boundaries.
 // This helper writes test files only; production writer interoperability is checked separately.
 struct Fixture {
+    // Portable mkdtemp: create_directory reports false when the name already exists.
+    static std::filesystem::path make_directory() {
+        const auto base = std::filesystem::temp_directory_path();
+        std::random_device seed;
+        std::mt19937_64 random(seed());
+        for (int attempt = 0; attempt < 100; ++attempt) {
+            auto path = base / ("ninfer-artifact-" + std::to_string(random()));
+            if (std::filesystem::create_directory(path)) return path;
+        }
+        throw std::runtime_error("cannot create fixture directory");
+    }
+
     std::filesystem::path directory;
     std::filesystem::path entry;
     Json root;
     std::vector<std::byte> payload;
 
     Fixture() : payload(1344) {
-        auto pattern = (std::filesystem::temp_directory_path() / "ninfer-artifact-XXXXXX").string();
-        std::vector<char> buffer(pattern.begin(), pattern.end());
-        buffer.push_back('\0');
-        const char* path = ::mkdtemp(buffer.data());
-        if (!path) { throw std::runtime_error("cannot create fixture directory"); }
-        directory = path;
+        directory = make_directory();
         entry     = directory / "model.ninfer";
         root      = {
             {"components",
