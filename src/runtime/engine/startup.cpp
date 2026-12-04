@@ -2,9 +2,15 @@
 #include "runtime/engine/startup.inl"
 #include "models/qwen3_5/startup.h"
 #include "models/qwen3_5/measurement.h"
-#include "models/qwen4_exp/startup.h"
-#include "models/glm5next/startup.h"
-#include "models/inkling2/startup.h"
+#if NINFER_MODEL_QWEN4_EXP
+#    include "models/qwen4_exp/startup.h"
+#endif
+#if NINFER_MODEL_GLM5NEXT
+#    include "models/glm5next/startup.h"
+#endif
+#if NINFER_MODEL_INKLING2
+#    include "models/inkling2/startup.h"
+#endif
 #include "runtime/engine/prepared_startup.inl"
 #if NINFER_ENABLE_DISTRIBUTED
 #    include "runtime/engine/distributed_startup.inl"
@@ -14,6 +20,7 @@
 
 #include <atomic>
 #include <stdexcept>
+#include <string>
 
 namespace ninfer::runtime {
 namespace {
@@ -34,6 +41,9 @@ void validate_options(const EngineOptions& options) {
     }
     if (options.max_pending_requests == 0 || options.pending_timeout_ms == 0) {
         throw std::invalid_argument("Engine pending request capacity and timeout must be nonzero");
+    }
+    if (options.enable_vision && !NINFER_ENABLE_MEDIA) {
+        throw std::invalid_argument("Vision requires a build with media decoding");
     }
     if (options.enable_vision && options.media_live_bytes == 0) {
         throw std::invalid_argument(
@@ -86,7 +96,9 @@ ConstructedModel construct_model(EngineOptions& options) {
     StartupPhaseScope inspect(options.startup_observer, StartupPhase::ArtifactInspect);
     artifact::Reader reader(options.artifact_path);
     inspect.complete();
-    switch (models::resolve_architecture(reader.directory())) {
+    const auto architecture = models::resolve_architecture(reader.directory());
+    switch (architecture) {
+#if NINFER_MODEL_GLM5NEXT
     case models::Architecture::Glm5Next: {
 #if NINFER_ENABLE_DISTRIBUTED
         if (options.deployment && options.deployment->ranks.size() > 1) {
@@ -100,11 +112,15 @@ ConstructedModel construct_model(EngineOptions& options) {
             detail::build_prepared_local_model<models::glm5next::Startup>(reader, options, start);
         return {std::move(built.instance), std::move(built.load), std::move(built.context_cost)};
     }
+#endif
+#if NINFER_MODEL_INKLING2
     case models::Architecture::Inkling2: {
         auto built =
             detail::build_prepared_local_model<models::inkling2::Startup>(reader, options, start);
         return {std::move(built.instance), std::move(built.load), std::move(built.context_cost)};
     }
+#endif
+#if NINFER_MODEL_QWEN4_EXP
     case models::Architecture::Qwen4Exp: {
 #if NINFER_ENABLE_DISTRIBUTED
         if (options.deployment && options.deployment->ranks.size() > 1) {
@@ -117,13 +133,16 @@ ConstructedModel construct_model(EngineOptions& options) {
         auto built = detail::build_local_model<models::qwen4_exp::Startup>(reader, options, start);
         return {std::move(built.instance), std::move(built.load), std::move(built.context_cost)};
     }
+#endif
     case models::Architecture::Qwen3_5:
     case models::Architecture::Qwen3_5Moe: {
         auto built = detail::build_local_model<models::qwen3_5::Startup>(reader, options, start);
         return {std::move(built.instance), std::move(built.load), std::move(built.context_cost)};
     }
+    default:
+        throw std::invalid_argument(std::string(models::architecture_name(architecture)) +
+                                    " is not compiled into this build (NINFER_MODELS)");
     }
-    throw std::logic_error("architecture has no Engine construction route");
 }
 
 } // namespace ninfer::runtime

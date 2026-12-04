@@ -1,3 +1,4 @@
+#include "product/console_unicode/console_unicode.h"
 #include "corpus.h"
 #include "evaluation.h"
 #include "options.h"
@@ -186,6 +187,9 @@ int run(const Options& options, const std::shared_ptr<spdlog::logger>& logger,
 } // namespace
 
 int main(int argc, char** argv) {
+    const ninfer::product::ConsoleUtf8Scope console_utf8(argc, argv);
+    argc = console_utf8.argc();
+    argv = console_utf8.argv();
     ninfer::perplexity::Options options;
     try {
         options = ninfer::perplexity::parse_options(argc, argv);

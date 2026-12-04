@@ -177,22 +177,16 @@ GenerationResult GenerationHandle::wait(OutputSink* sink, const CancellationView
     return impl->wait(sink, cancellation);
 }
 
+// One generation and one scoring core per architecture compiled into ActiveModel.
+template <class> struct CoreFor;
+template <class... Instances> struct CoreFor<std::variant<std::unique_ptr<Instances>...>> {
+    using type = std::variant<std::monostate, std::unique_ptr<runtime::EngineCore<Instances>>...,
+                              std::unique_ptr<runtime::CausalScoreCore<Instances>>...>;
+};
+
 class Engine::Impl {
 public:
-    using Qwen35         = runtime::InferenceInstance<models::qwen3_5::RuntimeTypes>;
-    using GenerationCore = runtime::EngineCore<Qwen35>;
-    using ScoringCore    = runtime::CausalScoreCore<Qwen35>;
-    using Qwen4          = runtime::InferenceInstance<models::qwen4_exp::RuntimeTypes>;
-    using Glm            = runtime::InferenceInstance<models::glm5next::RuntimeTypes>;
-    using Inkling        = runtime::InferenceInstance<models::inkling2::RuntimeTypes>;
-    using Core =
-        std::variant<std::monostate, std::unique_ptr<GenerationCore>, std::unique_ptr<ScoringCore>,
-                     std::unique_ptr<runtime::EngineCore<Qwen4>>,
-                     std::unique_ptr<runtime::CausalScoreCore<Qwen4>>,
-                     std::unique_ptr<runtime::EngineCore<Glm>>,
-                     std::unique_ptr<runtime::CausalScoreCore<Glm>>,
-                     std::unique_ptr<runtime::EngineCore<Inkling>>,
-                     std::unique_ptr<runtime::CausalScoreCore<Inkling>>>;
+    using Core = CoreFor<runtime::ActiveModel>::type;
 
     explicit Impl(EngineOptions engine_options)
         : options(runtime::normalize_engine_options(std::move(engine_options))) {

@@ -8,9 +8,12 @@ if(NINFER_ENABLE_DISTRIBUTED)
     IMPORTED_LOCATION "${NCCL_LIBRARY}"
     INTERFACE_INCLUDE_DIRECTORIES "${NCCL_INCLUDE_DIR}")
 endif()
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(HWLOC REQUIRED IMPORTED_TARGET hwloc>=2.5)
-pkg_check_modules(URING REQUIRED IMPORTED_TARGET liburing>=2.5)
+# Windows implements CPU topology and direct reads with the Win32 API.
+if(NOT WIN32)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(HWLOC REQUIRED IMPORTED_TARGET hwloc>=2.5)
+  pkg_check_modules(URING REQUIRED IMPORTED_TARGET liburing>=2.5)
+endif()
 
 # Repository-pinned header dependencies. No configure-time downloads.
 add_library(ninfer::json INTERFACE IMPORTED GLOBAL)
@@ -18,9 +21,11 @@ target_include_directories(ninfer::json INTERFACE
   ${PROJECT_SOURCE_DIR}/third_party)
 
 if(NINFER_BUILD_ENGINE)
-  find_package(JPEG REQUIRED)
-  pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
-    libavformat libavcodec libavutil libswscale)
+  if(NINFER_ENABLE_MEDIA)
+    find_package(JPEG REQUIRED)
+    pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
+      libavformat libavcodec libavutil libswscale)
+  endif()
   add_subdirectory(third_party/llama-jinja EXCLUDE_FROM_ALL)
   add_subdirectory(third_party/xgrammar EXCLUDE_FROM_ALL)
 endif()
@@ -33,7 +38,9 @@ if(NINFER_BUILD_PRODUCT_SUPPORT)
 
   # Media acquisition uses CURLOPT_PROTOCOLS_STR and CURLOPT_REDIR_PROTOCOLS_STR,
   # introduced in libcurl 7.85 (not merely the version of the maintainer environment).
-  pkg_check_modules(LIBCURL REQUIRED IMPORTED_TARGET libcurl>=7.85)
+  if(NINFER_ENABLE_MEDIA)
+    pkg_check_modules(LIBCURL REQUIRED IMPORTED_TARGET libcurl>=7.85)
+  endif()
   add_library(ninfer::httplib INTERFACE IMPORTED GLOBAL)
   target_include_directories(ninfer::httplib INTERFACE
     ${PROJECT_SOURCE_DIR}/third_party/cpp-httplib)

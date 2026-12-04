@@ -36,10 +36,17 @@ function(ninfer_validate_cuda_architecture)
 endfunction()
 ninfer_validate_cuda_architecture()
 
+# Windows hosts only the single-GPU rtx5090 target.
+if(NINFER_TARGET_RTX5090)
+  set(NINFER_SYSTEM_PATTERN "^(Linux|Windows)$")
+else()
+  set(NINFER_SYSTEM_PATTERN "^Linux$")
+endif()
+
 function(ninfer_validate_platform)
   # The toolchain file can change CUDA architectures during project() initialization.
   ninfer_validate_cuda_architecture()
-  if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR
+  if(NOT CMAKE_SYSTEM_NAME MATCHES "${NINFER_SYSTEM_PATTERN}" OR
      NOT CMAKE_SYSTEM_PROCESSOR MATCHES "${NINFER_PROCESSOR_PATTERN}")
     message(FATAL_ERROR
       "${NINFER_TARGET} does not support ${CMAKE_SYSTEM_NAME}/${CMAKE_SYSTEM_PROCESSOR}")

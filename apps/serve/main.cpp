@@ -1,3 +1,4 @@
+#include "product/console_unicode/console_unicode.h"
 #include "product/logging/logging.h"
 #include "product/logging/configuration.h"
 #include "product/logging/startup_log.h"
@@ -28,6 +29,9 @@ void handle_signal(int) { g_stop_requested.store(true, std::memory_order_relaxed
 } // namespace
 
 int main(int argc, char** argv) {
+    const ninfer::product::ConsoleUtf8Scope console_utf8(argc, argv);
+    argc = console_utf8.argc();
+    argv = console_utf8.argv();
     ninfer::product::ServeOptions options;
     try {
         options = ninfer::product::parse_serve_options(argc, argv);
@@ -84,6 +88,9 @@ int main(int argc, char** argv) {
 
         std::signal(SIGINT, handle_signal);
         std::signal(SIGTERM, handle_signal);
+#ifdef SIGBREAK
+        std::signal(SIGBREAK, handle_signal); // Windows Ctrl+Break
+#endif
 
         serving = true;
         operational_log.server_ready(options.host, options.port, server.public_model_id(),

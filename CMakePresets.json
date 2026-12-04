@@ -46,6 +46,31 @@
       }
     },
     {
+      "name": "rtx5090-windows-release",
+      "displayName": "RTX 5090 Windows product binaries (clang-cl, text-only)",
+      "inherits": "rtx5090-release",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_CUDA_HOST_COMPILER": "cl",
+        "NINFER_MODELS": "qwen3_5;inkling2",
+        "NINFER_ENABLE_MEDIA": "OFF"
+      }
+    },
+    {
+      "name": "rtx5090-windows-dev",
+      "displayName": "RTX 5090 Windows products and tests (clang-cl, text-only)",
+      "inherits": "rtx5090-windows-release",
+      "cacheVariables": {
+        "BUILD_TESTING": "ON"
+      }
+    },
+    {
       "name": "dgx-spark-release",
       "displayName": "DGX Spark product binaries",
       "inherits": "product",
@@ -86,6 +111,14 @@
       "configurePreset": "rtx5090-ops"
     },
     {
+      "name": "rtx5090-windows-release",
+      "configurePreset": "rtx5090-windows-release"
+    },
+    {
+      "name": "rtx5090-windows-dev",
+      "configurePreset": "rtx5090-windows-dev"
+    },
+    {
       "name": "dgx-spark-ops",
       "configurePreset": "dgx-spark-ops"
     },
@@ -109,6 +142,13 @@
     {
       "name": "rtx5090-ops",
       "configurePreset": "rtx5090-ops",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "rtx5090-windows-dev",
+      "configurePreset": "rtx5090-windows-dev",
       "output": {
         "outputOnFailure": true
       }

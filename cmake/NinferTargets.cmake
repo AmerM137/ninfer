@@ -1,3 +1,11 @@
+# Internal Core/Ops/CPU libraries are shared on Linux. Windows DLLs export nothing without
+# annotations, so the same libraries are static there; each still owns its device link.
+if(WIN32)
+  set(NINFER_LIBRARY_TYPE STATIC)
+else()
+  set(NINFER_LIBRARY_TYPE SHARED)
+endif()
+
 # Internal headers are private to each compile owner. External headers come from
 # the dependency targets (or a component-local include for bundled C sources).
 function(ninfer_internal_includes target)

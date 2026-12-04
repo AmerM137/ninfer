@@ -1,17 +1,23 @@
-add_library(ninfer_cpu SHARED
+add_library(ninfer_cpu ${NINFER_LIBRARY_TYPE}
   cpu/system.cpp
   cpu/task_pool.cpp
 )
 ninfer_internal_includes(ninfer_cpu)
-target_link_libraries(ninfer_cpu PRIVATE PkgConfig::HWLOC Threads::Threads)
+target_link_libraries(ninfer_cpu PRIVATE Threads::Threads)
+if(WIN32)
+  target_sources(ninfer_cpu PRIVATE cpu/topology_win32.cpp)
+else()
+  target_sources(ninfer_cpu PRIVATE cpu/topology_hwloc.cpp)
+  target_link_libraries(ninfer_cpu PRIVATE PkgConfig::HWLOC)
+endif()
 
 if(NINFER_TARGET STREQUAL "rtx5090")
-  add_library(ninfer_cpu_executor SHARED cpu/executor.cpp cpu/x86.cpp)
+  add_library(ninfer_cpu_executor ${NINFER_LIBRARY_TYPE} cpu/executor.cpp cpu/x86.cpp)
   ninfer_internal_includes(ninfer_cpu_executor)
   target_link_libraries(ninfer_cpu_executor PUBLIC ninfer_cpu)
 endif()
 
-add_library(ninfer_core SHARED
+add_library(ninfer_core ${NINFER_LIBRARY_TYPE}
   arena.cpp
   buffer.cpp
   buffer.cu
@@ -23,7 +29,6 @@ add_library(ninfer_core SHARED
   dtype.cpp
   nf4.cpp
   io/file.cpp
-  io/read_queue.cpp
   gdn_replay_records.cpp
   kda_replay_records.cpp
   cyclic_kv_cache.cpp
@@ -43,4 +48,11 @@ add_library(ninfer_core SHARED
 ninfer_internal_includes(ninfer_core)
 ninfer_cuda_library(ninfer_core)
 target_link_libraries(ninfer_core PUBLIC ninfer_cpu CUDA::cudart CUDA::nvtx3 Threads::Threads)
-target_link_libraries(ninfer_core PRIVATE PkgConfig::URING)
+if(WIN32)
+  # The io_uring DirectReadQueue has no Windows implementation; its only model consumer
+  # (Qwen4Exp PLE disk rows) is not built on Windows.
+  target_sources(ninfer_core PRIVATE io/file_win32.cpp)
+else()
+  target_sources(ninfer_core PRIVATE io/file_posix.cpp io/read_queue.cpp)
+  target_link_libraries(ninfer_core PRIVATE PkgConfig::URING)
+endif()

@@ -1,3 +1,4 @@
+#include "product/console_unicode/console_unicode.h"
 #include "product/config/options.h"
 #include "product/logging/logging.h"
 #include "product/logging/configuration.h"
@@ -257,6 +258,9 @@ void print_generation_summary(const ninfer::GenerationResult& result,
 } // namespace
 
 int main(int argc, char** argv) {
+    const ninfer::product::ConsoleUtf8Scope console_utf8(argc, argv);
+    argc = console_utf8.argc();
+    argv = console_utf8.argv();
     ninfer::product::CliOptions cli;
     try {
         cli = ninfer::product::parse_cli_options(argc, argv);

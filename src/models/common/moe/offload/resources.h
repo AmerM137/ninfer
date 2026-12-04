@@ -11,6 +11,9 @@
 
 namespace ninfer::models::moe::offload {
 
+// Declared here so Resources befriends this namespace's executable, not moe::LayerGraphExecutable.
+class LayerGraphExecutable;
+
 struct Plan;
 
 // A layer snapshot shared by CPU and GPU. Updates and consumers use one compute stream.

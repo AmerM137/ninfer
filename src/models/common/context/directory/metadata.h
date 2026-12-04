@@ -394,7 +394,13 @@ class DirectorySlots {
 
     struct Segment {
         std::unique_ptr<T[]> data;
-        [[no_unique_address]] std::conditional_t<TrackOccupancy, Links, Untracked> links;
+        // The MSVC ABI (clang-cl) ignores the standard spelling.
+#ifdef _MSC_VER
+        [[msvc::no_unique_address]]
+#else
+        [[no_unique_address]]
+#endif
+        std::conditional_t<TrackOccupancy, Links, Untracked> links;
     };
 public:
     DirectorySlots(std::uint32_t limit, MetadataBudget& budget) : limit_(limit), budget_(&budget) {}

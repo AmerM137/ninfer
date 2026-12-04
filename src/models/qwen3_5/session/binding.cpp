@@ -24,7 +24,8 @@ void SessionImpl::initialize_captures(RequestControl& request, std::uint32_t fro
 
 void SessionImpl::initialize_prefill(RequestControl& request, std::uint32_t base) {
     const auto& plan = *request.base;
-    auto& staged     = request.prefill.emplace();
+    // MSVC's optional::emplace() constraint sees the nested type as not default constructible.
+    auto& staged     = request.prefill.emplace(RequestControl::Prefill{});
     staged.base = staged.cursor = base;
     staged.prompt_tokens        = plan.summary.prompt_tokens;
     staged.reuse                = base ? PrefixReusePath::Checkpoint : PrefixReusePath::Root;

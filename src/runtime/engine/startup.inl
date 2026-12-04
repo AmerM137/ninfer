@@ -17,10 +17,21 @@
 #include <cstdlib>
 #include <limits>
 #include <cerrno>
+#include <string>
 #include <system_error>
 #include <set>
 
 namespace ninfer::runtime::detail {
+
+inline void set_rank_environment(const std::string& key, const std::string& value) {
+#ifdef _WIN32
+    if (const int error = ::_putenv_s(key.c_str(), value.c_str()))
+        throw std::system_error(error, std::generic_category(), "set local rank environment");
+#else
+    if (::setenv(key.c_str(), value.c_str(), 1))
+        throw std::system_error(errno, std::generic_category(), "set local rank environment");
+#endif
+}
 
 inline bool preserves_context_capacity(const ContextCapacityResolution& narrow,
                                        const ContextCapacityResolution& baseline) {
@@ -304,10 +315,7 @@ BuiltModel<typename Setup::Types> build_local_model(const artifact::Reader& read
     std::unique_ptr<artifact::Reader> rank_reader;
     if (options.deployment && options.deployment->ranks.size() == 1) {
         const auto& node = options.deployment->nodes.front();
-        for (const auto& [key, value] : node.environment)
-            if (::setenv(key.c_str(), value.c_str(), 1))
-                throw std::system_error(errno, std::generic_category(),
-                                        "set local rank environment");
+        for (const auto& [key, value] : node.environment) set_rank_environment(key, value);
         rank_reader = std::make_unique<artifact::Reader>(node.artifact);
     }
     Setup setup(reader, rank_reader ? *rank_reader : reader, options, Device::cuda(options.device));

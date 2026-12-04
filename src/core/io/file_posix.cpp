@@ -1,4 +1,5 @@
 #include "core/io/file.h"
+#include "core/io/file_internal.h"
 
 #include <algorithm>
 #include <bit>
@@ -23,8 +24,7 @@ namespace {
 }
 
 off_t position(std::uint64_t value) {
-    if (value > static_cast<std::uint64_t>(std::numeric_limits<off_t>::max()))
-        throw std::invalid_argument("file offset exceeds off_t");
+    check_file_offset(value);
     return static_cast<off_t>(value);
 }
 
@@ -40,14 +40,14 @@ ReadOnlyFile::ReadOnlyFile(const std::filesystem::path& path, ReadMode mode) : p
     try {
         struct stat status {};
 
-        if (::fstat(view_.descriptor, &status)) fail(path, "fstat");
+        if (::fstat(static_cast<int>(view_.descriptor), &status)) fail(path, "fstat");
         if (status.st_size < 0 || !S_ISREG(status.st_mode))
             fail(path, "expected regular file", EINVAL);
         view_.bytes = static_cast<std::uint64_t>(status.st_size);
         if (mode == ReadMode::Direct) {
             struct statx alignment {};
 
-            const bool reported = ::statx(view_.descriptor, "", AT_EMPTY_PATH | AT_STATX_DONT_SYNC,
+            const bool reported = ::statx(static_cast<int>(view_.descriptor), "", AT_EMPTY_PATH | AT_STATX_DONT_SYNC,
                                           STATX_DIOALIGN, &alignment) == 0 &&
                                   (alignment.stx_mask & STATX_DIOALIGN);
             view_.memory_alignment = reported ? alignment.stx_dio_mem_align : 4096;
@@ -64,14 +64,14 @@ ReadOnlyFile::ReadOnlyFile(const std::filesystem::path& path, ReadMode mode) : p
             }
         }
     } catch (...) {
-        ::close(view_.descriptor);
+        ::close(static_cast<int>(view_.descriptor));
         view_.descriptor = -1;
         throw;
     }
 }
 
 ReadOnlyFile::~ReadOnlyFile() {
-    if (view_.descriptor >= 0) ::close(view_.descriptor);
+    if (view_.descriptor >= 0) ::close(static_cast<int>(view_.descriptor));
 }
 
 ReadOnlyFile::ReadOnlyFile(ReadOnlyFile&& other) noexcept
@@ -79,7 +79,7 @@ ReadOnlyFile::ReadOnlyFile(ReadOnlyFile&& other) noexcept
 
 ReadOnlyFile& ReadOnlyFile::operator=(ReadOnlyFile&& other) noexcept {
     if (this != &other) {
-        if (view_.descriptor >= 0) ::close(view_.descriptor);
+        if (view_.descriptor >= 0) ::close(static_cast<int>(view_.descriptor));
         path_ = std::move(other.path_);
         view_ = std::exchange(other.view_, {});
     }
@@ -93,7 +93,7 @@ void ReadOnlyFile::read_exact(std::uint64_t offset, std::span<std::byte> destina
         fail(path_, "read exceeds file length", ENODATA);
     while (!destination.empty()) {
         const auto count = std::min<std::size_t>(destination.size(), 64ULL * 1024 * 1024);
-        const auto n     = ::pread(view_.descriptor, destination.data(), count, position(offset));
+        const auto n     = ::pread(static_cast<int>(view_.descriptor), destination.data(), count, position(offset));
         if (n < 0) {
             if (errno == EINTR) continue;
             fail(path_, "pread");
@@ -104,44 +104,16 @@ void ReadOnlyFile::read_exact(std::uint64_t offset, std::span<std::byte> destina
     }
 }
 
-void validate_direct_read(FileView file, std::uint64_t offset, std::span<std::byte> destination) {
-    if (file.descriptor < 0 || file.mode != ReadMode::Direct ||
-        !std::has_single_bit(file.memory_alignment) ||
-        !std::has_single_bit(file.offset_alignment) || offset % file.offset_alignment ||
-        destination.size() % file.offset_alignment ||
-        (!destination.empty() &&
-         (!destination.data() ||
-          reinterpret_cast<std::uintptr_t>(destination.data()) % file.memory_alignment)) ||
-        destination.size() > static_cast<std::size_t>(std::numeric_limits<ssize_t>::max()))
-        throw std::invalid_argument("invalid direct read range or alignment");
-    (void)position(offset);
-}
-
 std::size_t ReadOnlyFile::read_direct(std::uint64_t offset,
                                       std::span<std::byte> destination) const {
     validate_direct_read(view_, offset, destination);
     if (destination.empty()) return 0;
     ssize_t n;
     do {
-        n = ::pread(view_.descriptor, destination.data(), destination.size(), position(offset));
+        n = ::pread(static_cast<int>(view_.descriptor), destination.data(), destination.size(), position(offset));
     } while (n < 0 && errno == EINTR);
     if (n < 0) fail(path_, "direct pread");
     return static_cast<std::size_t>(n);
-}
-
-DirectReadWindow direct_read_window(FileView file, std::uint64_t offset, std::size_t bytes) {
-    if (file.descriptor < 0 || file.mode != ReadMode::Direct || !bytes ||
-        !std::has_single_bit(file.offset_alignment) || offset > file.bytes ||
-        bytes > file.bytes - offset)
-        throw std::invalid_argument("invalid direct read window");
-    const auto alignment = file.offset_alignment;
-    const auto prefix    = offset % alignment;
-    if (bytes > std::numeric_limits<std::size_t>::max() - prefix - (alignment - 1))
-        throw std::overflow_error("direct read window size overflow");
-    const auto required = bytes + prefix;
-    const auto count    = (required + alignment - 1) / alignment * alignment;
-    (void)position(offset - prefix);
-    return {offset - prefix, count, prefix, required};
 }
 
 } // namespace ninfer::io

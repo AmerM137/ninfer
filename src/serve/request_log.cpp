@@ -20,7 +20,9 @@
 #include <system_error>
 #include <utility>
 
-#include <unistd.h>
+#ifndef _WIN32
+#    include <unistd.h>
+#endif
 
 namespace ninfer::serve {
 namespace {

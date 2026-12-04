@@ -30,7 +30,7 @@ foreach(isa IN ITEMS avx2 avx512 avx512_bf16)
   endif()
 endforeach()
 
-add_library(ninfer_moe_cpu SHARED ${ninfer_moe_cpu_sources})
+add_library(ninfer_moe_cpu ${NINFER_LIBRARY_TYPE} ${ninfer_moe_cpu_sources})
 ninfer_internal_includes(ninfer_moe_cpu)
 target_link_libraries(ninfer_moe_cpu PUBLIC ninfer_core PRIVATE ninfer_cpu_executor
   ninfer_moe_cpu_avx2 ninfer_moe_cpu_avx512 ninfer_moe_cpu_avx512_bf16)
