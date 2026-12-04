@@ -5,9 +5,21 @@
 #include <fstream>
 #include <string>
 
+#ifdef _WIN32
+#    include <windows.h>
+#endif
+
 namespace ninfer {
 namespace {
 void read_system_memory(DeviceMemorySnapshot& snapshot) {
+#ifdef _WIN32
+    MEMORYSTATUSEX status{};
+    status.dwLength = sizeof(status);
+    if (!::GlobalMemoryStatusEx(&status) || !status.ullAvailPhys || !status.ullTotalPhys)
+        throw std::runtime_error("cannot read system memory availability");
+    snapshot.system_available_bytes = status.ullAvailPhys;
+    snapshot.system_total_bytes     = status.ullTotalPhys;
+#else
     std::ifstream input("/proc/meminfo");
     std::string key, rest;
     std::uint64_t kib;
@@ -18,6 +30,7 @@ void read_system_memory(DeviceMemorySnapshot& snapshot) {
         if (snapshot.system_available_bytes && snapshot.system_total_bytes) return;
     }
     throw std::runtime_error("cannot read system memory availability");
+#endif
 }
 } // namespace
 
