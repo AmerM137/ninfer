@@ -28,6 +28,7 @@ add_library(ninfer_core ${NINFER_LIBRARY_TYPE}
   device_memory.cpp
   dtype.cpp
   nf4.cpp
+  q8_row.cpp
   io/file.cpp
   gdn_replay_records.cpp
   kda_replay_records.cpp

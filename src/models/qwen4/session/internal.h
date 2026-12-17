@@ -115,6 +115,7 @@ struct Demotion {
     struct PageVersion {
         std::uint64_t epoch;
         std::uint32_t columns;
+        std::uint32_t position = UINT32_MAX;
     };
 
     const SessionImpl* owner = nullptr;
@@ -213,7 +214,7 @@ struct ContextOperation {
 };
 
 struct ComputeTransaction {
-    enum class Kind { Prefill, Replay, Ordinary, Mtp, Control, Score };
+    enum class Kind { Prefill, Replay, Ordinary, Speculative, Control, Score };
 
     Kind kind;
     context::ContextTransaction context;
@@ -267,6 +268,8 @@ public:
     [[nodiscard]] std::uint32_t pool_count() const noexcept;
     [[nodiscard]] std::uint32_t window_end(const Sequence&, std::uint32_t begin,
                                            std::uint32_t end) const;
+    [[nodiscard]] std::uint32_t prefetch_window_end(const Sequence&, std::uint32_t begin,
+                                                    std::uint32_t end) const;
     [[nodiscard]] std::uint32_t unit_end(const Sequence&, ExecutionUnitKind, std::uint32_t) const;
     [[nodiscard]] BindingPlan plan_binding(const RequestBasePlan&, runtime::LaneId,
                                            const SourceCandidate&, const ResumeState*,

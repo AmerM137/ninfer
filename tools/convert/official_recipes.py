@@ -416,6 +416,37 @@ def _qwen4_35b_a3b(model, recipe, expert_policy):
         recipe.place("vision/*", (1,))
     if "mtp" in model.components:
         recipe.place("mtp/*", (2, 0))
+    if "dflash2" in model.components:
+        recipe.place("dflash2/*", (2, 3))
+        for name, parameter in model.parameters.items():
+            if not name.startswith("dflash2/"):
+                continue
+            if name in (
+                "dflash2/candidate_selector/predecessor_codebook",
+                "dflash2/candidate_selector/successor_codebook",
+            ):
+                _assign(recipe, name, Q8)
+                continue
+            if not parameter.projection:
+                continue
+            if name in ("dflash2/token_embedding", "dflash2/output_head") or name.endswith(
+                (
+                    "/attention/context_key",
+                    "/attention/context_value",
+                    "/attention_conv/kernel_projection",
+                    "/mlp_conv/kernel_projection",
+                    "/candidate_selector/hidden_projection",
+                )
+            ):
+                continue
+            _assign(recipe, name, Q8)
+        for role in ("token_embedding", "output_head"):
+            recipe.share("dflash2/" + role, "text/" + role)
+        layers = model.components["dflash2"]["config"]["num_hidden_layers"]
+        for layer in range(layers):
+            prefix = f"dflash2/layers/{layer}/attention/"
+            for role in ("key", "value"):
+                recipe.share(prefix + "context_" + role, prefix + role)
     for name, parameter in model.parameters.items():
         if name in ("text/token_embedding", "text/output_head"):
             recipe.assign(name, format=FP8, method=fp8_row_maxabs)
@@ -493,7 +524,7 @@ def _qwen4_35b_a3b(model, recipe, expert_policy):
                 layout="row_paged_g16_4k_v1",
                 order=(4, layer, shard),
             )
-    if "mtp" in model.components:
+    if "mtp" in model.components or "dflash2" in model.components:
         add_official_proposal(recipe)
         recipe.place("proposal/*", (2, 2))
 
@@ -506,6 +537,66 @@ def qwen4_35b_a3b(model, recipe, sources):
 def qwen4_35b_a3b_a16(model, recipe, sources):
     """Use the same expert weights with uncalibrated A16 activations."""
     _qwen4_35b_a3b(model, recipe, "A16Only")
+
+
+def _qwen4_ngram_table(model, recipe, *, fmt, method, layout, precision_tag):
+    cfg = model.config
+    if (
+        cfg.get("architectures") != ["NInferTableOverride"]
+        or cfg.get("model_type") != "ninfer_table_override"
+        or cfg.get("override_kind") != "ngram_table"
+        or cfg.get("target_architecture")
+        not in ("Qwen4ForCausalLM", "Qwen4MoeForCausalLM", "Qwen4ExpForCausalLM")
+    ):
+        raise ValueError(
+            "qwen4_ngram_* recipes require --components ngram_table on a Qwen4 source"
+        )
+    recipe.provenance["table_precision"] = precision_tag
+    rows, width = cfg["ple_shard_shape"]
+    for layer in cfg["ple_layer_ids"]:
+        name = f"text/layers/{layer}/ple/table"
+        source = model.parameters[name].source
+        for shard in range(cfg["split_ngram_parts"]):
+            begin, end = shard * rows, (shard + 1) * rows
+            recipe.parent(
+                [
+                    (
+                        name,
+                        begin * width,
+                        end * width,
+                        select_rows(source, ((begin, end),)),
+                    )
+                ],
+                shape=(rows, width),
+                format=fmt,
+                method=method,
+                layout=layout,
+                order=(0, layer, shard),
+            )
+
+
+def qwen4_ngram_q8(model, recipe, sources):
+    """Standalone Qwen4 n-gram table override in 4 KiB paged Q8_G32_FP16."""
+    _qwen4_ngram_table(
+        model,
+        recipe,
+        fmt="q8_g32_fp16",
+        method=grouped_mse,
+        layout="row_paged_g32_4k_v1",
+        precision_tag="q8",
+    )
+
+
+def qwen4_ngram_bf16(model, recipe, sources):
+    """Standalone Qwen4 n-gram table override in lossless contiguous BF16."""
+    _qwen4_ngram_table(
+        model,
+        recipe,
+        fmt="bf16",
+        method=cast_direct,
+        layout="contiguous_le_v1",
+        precision_tag="bf16",
+    )
 
 
 def _glm_dflash2(model, recipe):
@@ -879,4 +970,6 @@ RECIPES = {
     "qwen3_8_flash_next": qwen3_8_flash_next,
     "qwen4_35b_a3b": qwen4_35b_a3b,
     "qwen4_35b_a3b_a16": qwen4_35b_a3b_a16,
+    "qwen4_ngram_q8": qwen4_ngram_q8,
+    "qwen4_ngram_bf16": qwen4_ngram_bf16,
 }

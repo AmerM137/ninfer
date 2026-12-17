@@ -14,7 +14,9 @@ std::uint32_t count(std::uint64_t value) {
 
 SessionPlan plan_session(const ExecutionPlan& execution) {
     SessionPlan plan{execution.shape, execution.batches};
-    plan.decode_routes       = execution.decode_routes;
+    plan.decode_routes = execution.decode_routes;
+    if (execution.persistent.state.draft)
+        plan.draft_context = execution.persistent.state.draft->group;
     plan.decode_path         = execution.batches->graph_rows().empty() ? ExecutionPath::Eager
                                : execution.moe                         ? ExecutionPath::Mixed
                                                                        : ExecutionPath::Graph;

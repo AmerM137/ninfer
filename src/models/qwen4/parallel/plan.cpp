@@ -136,6 +136,8 @@ RankPlan plan_single_rank(const ModelDefinition& definition) {
 ParallelPlan plan_parallel(const ModelDefinition& definition, const DeploymentOptions& deployment) {
     const auto& o   = deployment.parallel;
     const auto size = static_cast<std::uint32_t>(deployment.ranks.size());
+    if (definition.config().draft && size != 1)
+        throw std::invalid_argument("Qwen4 DFlash2 requires a single GPU");
     if ((size != 1 && size != 2) || o.tp != size || (o.ep != 1 && o.ep != size) || o.dp != 1 ||
         o.pp != 1 || o.adp != 1)
         throw std::invalid_argument(
@@ -167,6 +169,8 @@ ParallelPlan plan_parallel(const ModelDefinition& definition, const DeploymentOp
         }
     };
     for (const auto byte : definition.artifact_id()) mix(std::to_integer<unsigned>(byte));
+    if (definition.config().text.ple)
+        for (const auto byte : definition.ple_artifact_id()) mix(std::to_integer<unsigned>(byte));
     mix(size);
     mix(o.ep);
     mix(definition.options().vision);

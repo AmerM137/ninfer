@@ -44,7 +44,8 @@ The built-in recipes are ordinary Python functions in
 | `qwen3_6_27b_nvfp4` | Imported NVFP4, selected BF16 projections, Q8 vocabulary weights | `quantized` |
 | `qwen3_8_27b_nvfp4` | Imported NVFP4/FP8, FP8 embedding generated from BF16 | `quantized` |
 | `qwen3_8_flash_next` | Q8 main projections, NVIDIA NVFP4 experts, block-FP8 MTP experts, NF4 PLE, BF16 auxiliary projections/Vision | `nvidia` |
-| `qwen4_35b_a3b` / `qwen4_35b_a3b_a16` | Calibrated NVFP4 routed experts (`AllowA4` / `A16Only`), row-scaled FP8 linear/shared/vocabulary, NF4 PLE, Q4/Q5/Q6/Q8 Vision, Q4 full-vocab proposal head | None (BF16 primary source; offline W4A4 activation calibration optional via `qwen4_35b_a3b_a16` → calibrate) |
+| `qwen4_35b_a3b` / `qwen4_35b_a3b_a16` | Calibrated NVFP4 routed experts (`AllowA4` / `A16Only`), row-scaled FP8 linear/shared/vocabulary, NF4 PLE, Q4/Q5/Q6/Q8 Vision, Q4 full-vocab proposal head, optional Q8/BF16 DFlash2 | Optional DFlash2 companion (`--dflash-model`); offline W4A4 activation calibration via `qwen4_35b_a3b_a16` → calibrate |
+| `qwen4_ngram_q8` / `qwen4_ngram_bf16` | Standalone Qwen4 / Flash Next n-gram table override in 4 KiB paged `q8_g32_fp16` (`row_paged_g32_4k_v1`) or lossless contiguous `bf16` (`contiguous_le_v1`) | None (`--components ngram_table`, reads only the source n-gram shards and hash controls) |
 | `glm5next` | NVIDIA NVFP4 Main experts/dense MLP, Q8 KDA and MLA output/shared projections, block-FP8 MTP experts; BF16 Main head, embedding and Vision | None; NVIDIA checkpoint is the primary source |
 | `glm5next_fp4_local` | Native multiplier NVFP4/CSF, MXFP8 and block-FP8 with FP32 scales; retained floating-point parameters | None; NVIDIA FP4 Local checkpoint is the primary source |
 | `inkling2` | Native `nvfp4_mul` (layers 0–19) and `mxfp8` (layers 20–23) routed MoE experts; BF16/FP32 backbone, PE-Lang Vision and 3-layer DSpark | None (`mtp.safetensors` from `--model` or `--source dspark=PATH`) |
@@ -107,14 +108,16 @@ See the [Qwen4 architecture reference](maintainer/qwen4_exp-model.md) for its re
 ### Qwen4-35B-A3B
 
 The unified Qwen4 adapter converts `Qwen/Qwen4-35B-A3B` directly from the BF16 Hugging Face
-checkpoint into a single ~31.5 GiB v3 artifact containing Text, Vision, native 1-layer MTP, and the
-optimized full-vocabulary Q4 proposal head:
+checkpoint into a single ~31.9 GiB v3 artifact containing Text, Vision, native 1-layer MTP, the
+optimized full-vocabulary Q4 proposal head, and optionally the 5-layer causal sliding-window
+DFlash2 companion (`RadixArk/Qwen4-35B-A3B-Dflash2`):
 
 ```bash
 python3 -m tools.convert \
   --model /path/to/Qwen4-35B-A3B \
+  --dflash-model /path/to/Qwen4-35B-A3B-Dflash2 \
   --recipe qwen4_35b_a3b_a16 \
-  --components text,vision,mtp \
+  --components text,vision,mtp,dflash2 \
   --proposal \
   --name Qwen4-35B-A3B \
   --out models/qwen4_35b_a3b.ninfer
@@ -124,11 +127,46 @@ python3 -m tools.convert \
 with `AllowA4` for Blackwell W4A4 execution once offline activation calibration objects are attached;
 `qwen4_35b_a3b_a16` produces the same encoded weights with `A16Only` before calibration. Linear
 projections, shared experts, token embedding, and the Main output head use row-scaled FP8
-(`fp8_e4m3fn_row_bf16`); the 10M-row n-gram PLE table uses paged NF4 (`nf4_g16_e4m3fn`, ~10.7 GiB in
-Host RAM); `--proposal` adds an extra full-vocabulary Q4 A16 draft head without modifying the FP8
-Main head. The adapter defaults to the maintained [`qwen4.jinja`](../tools/chat_templates/qwen4.jinja)
-chat template. See the [Qwen4 architecture reference](maintainer/qwen4_exp-model.md) for layout and
-placement details.
+(`fp8_e4m3fn_row_bf16`); the 10M-row n-gram PLE table uses paged NF4 (`nf4_g16_e4m3fn`, ~10.7 GiB,
+placed in Host RAM on RTX 5090 or Device memory on DGX Spark via `--ple-placement auto`); `--proposal` adds an extra full-vocabulary Q4 A16 draft head without modifying the FP8
+Main head. When `--dflash-model` and `dflash2` are included, the 5-layer causal sliding-window draft
+model is stored in mixed `q8_g32_fp16` (attention/MLP projections, ~410 MiB total) and BF16/FP32,
+sharing the Main token embedding and FP8 output head (`--spec dflash2 --draft-tokens 7
+--proposal-head full`). The adapter defaults to the maintained
+[`qwen4.jinja`](../tools/chat_templates/qwen4.jinja) chat template. See the
+[Qwen4 architecture reference](maintainer/qwen4_exp-model.md) for layout and placement details.
+
+### Standalone n-gram table overrides (Qwen4 / Flash Next)
+
+To export an optional higher-precision companion n-gram table (`NInferTableOverride`,
+`override_kind = "ngram_table"`) without reading or re-encoding the backbone weights, pass
+`--components ngram_table` with `qwen4_ngram_q8` or `qwen4_ngram_bf16`:
+
+```bash
+# Q8 (q8_g32_fp16 / row_paged_g32_4k_v1, 0.39% padding at W=128 and W=160)
+python3 -m tools.convert \
+  --model /path/to/Qwen4-35B-A3B \
+  --recipe qwen4_ngram_q8 \
+  --components ngram_table \
+  --name Qwen4-35B-A3B-Ngram-Q8 \
+  --out models/qwen4_35b_a3b.ngram-q8.ninfer
+
+# Lossless BF16 (bf16 / contiguous_le_v1)
+python3 -m tools.convert \
+  --model /path/to/Qwen4-35B-A3B \
+  --recipe qwen4_ngram_bf16 \
+  --components ngram_table \
+  --name Qwen4-35B-A3B-Ngram-BF16 \
+  --out models/qwen4_35b_a3b.ngram-bf16.ninfer
+```
+
+Both recipes work for `Qwen4`, `Qwen4Moe` (`Qwen4-35B-A3B`), and `Qwen4Exp` (`Qwen3.8-Flash-Next`).
+The companion artifact embeds the 280-byte `ple_hash_controls` for startup validation and replaces
+only the static n-gram lookup table (leaving `key`/`value` projections, norms, and `conv1d` in the
+base model untouched). Load it explicitly with `--ngram-table FILE` or `model.ngram_table` (and
+per-node `distributed.nodes[].ngram_table` on multi-node deployments). Under the default smart file
+splitting policy below, Qwen4-35B-A3B Q8 (21.85 GB) and BF16 (40.96 GB) remain single files, while
+Flash Next Q8 (54.61 GB, 2 files) and BF16 (102.40 GB, 3 files) split cleanly within 50 GB per file.
 
 ### GLM-5.3-Flash
 
@@ -310,7 +348,7 @@ The converter currently writes these formats:
 | Format | Built-in method for floating-point input | Import of already encoded input |
 |---|---|---|
 | `bf16`, `fp32`, `int32` | `cast_direct` | Direct words through the source reader |
-| `q4_g64_fp16`, `q5_g64_fp16`, `q6_g64_fp16`, `q8_g32_fp16` | `grouped_mse` | Supply a custom method/source if needed |
+| `q4_g64_fp16`, `q5_g64_fp16`, `q6_g64_fp16`, `q8_g32_fp16` | `grouped_mse` (`q8_g32_fp16` also supports `row_paged_g32_4k_v1` for n-gram tables) | Supply a custom method/source if needed |
 | `fp8_e4m3fn_row_bf16` | `fp8_row_maxabs` | `import_encoded` |
 | `fp8_e4m3fn_block128x128_bf16`, `fp8_e4m3fn_block128x128_fp32` | None | `import_encoded` |
 | `nvfp4` | `stored_scale_mse` | `import_encoded` |
@@ -561,10 +599,13 @@ Use your own Jinja file to change the artifact's default template. A startup
 `generation_config.json` is preserved; sampling presets remain determined by the architecture
 and explicit application/request settings.
 
-The default maximum file size is 32,000,000,000 bytes, including framing. Smaller artifacts remain
-one file. Larger artifacts use an entry such as `models/my_qwen.ninfer` plus
-`my_qwen.ninfer.part-0001`, `my_qwen.ninfer.part-0002`, and so on in the same directory. Pass only the
-entry path to NInfer and keep all its recorded parts together. `--max-file-bytes` changes the limit.
+By default, artifacts target 32,000,000,000 bytes per file (including framing) and merge a small
+trailing part (`< 30%` of the 32 GB target) into the preceding file when the merged file stays
+within 50,000,000,000 bytes. Artifacts within that limit remain one file; larger artifacts use an
+entry such as `models/my_qwen.ninfer` plus `my_qwen.ninfer.part-0001`, `my_qwen.ninfer.part-0002`,
+and so on in the same directory. Pass only the entry path to NInfer and keep all its recorded parts
+together. Passing `--max-file-bytes` explicitly enforces that byte count as a strict per-file
+ceiling without tail merging.
 
 Conversion writes `models/my_qwen.ninfer.conversion.json` alongside the artifact, recording sources,
 methods, formats, component configs, files and timing. Existing output files are not overwritten.
